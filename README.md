@@ -283,7 +283,7 @@ The frontend communicates with the ClinicFlow ASP.NET Core Web API.
 
 ## Live Demo
 
-[ClinicFlow Frontend](https://clinicflow-frontend-6upd.onrender.com/home)
+[ClinicFlow Frontend](https://clinic-flow-frontend-dashboard.vercel.app/home)
 
 ## Screenshots
 
