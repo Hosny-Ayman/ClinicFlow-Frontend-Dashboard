@@ -1,91 +1,362 @@
-<form [formGroup]="workingHoursForm" (ngSubmit)="onSubmit()" class="max-w-4xl mx-auto w-full mt-12 mb-12 px-4">
-    <div dir="rtl" class="bg-white shadow-[0_8px_30px_rgb(0,0,0,0.06)] border border-gray-100 rounded-4xl p-8 md:p-12 text-right">
-        <div class="mb-10 text-right">
-            <h2 class="text-xl md:text-2xl font-bold text-[#183153] mb-4">أيام العمل</h2>
-
-            <div class="flex flex-wrap gap-3">
-                @for(day of daysList; track day.day; let i = $index) {
-                <div
-                    (click)="toggleDay(i)"
-                    class="px-6 py-3 rounded-xl font-bold text-lg cursor-pointer transition-all duration-200 select-none border-2"
-                    [ngClass]="{
-                        'bg-[#00a67e] text-white border-[#00a67e] shadow-md': day.isSelected,
-                        'bg-white text-[#183153] border-[#00a67e] hover:bg-gray-50': !day.isSelected
-                    }"
-                >
-                    {{ day.label }}
+<div dir="rtl" class="p-4 md:p-8 bg-[#f8f9fc] min-h-screen text-right">
+    <form (ngSubmit)="onSubmit()" class="max-w-6xl mx-auto w-full">
+        <!-- Page Header -->
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+            <div>
+                <div class="flex items-center gap-3 mb-2">
+                    <span class="w-11 h-11 rounded-2xl bg-[#00a67e]/10 text-[#00a67e] flex items-center justify-center shadow-xs">
+                        <i class="pi pi-clock text-xl"></i>
+                    </span>
+                    <div>
+                        <h1 class="text-2xl md:text-3xl font-extrabold text-[#183153] m-0">
+                            {{ isEditMode ? 'إدارة ساعات عمل العيادة' : 'إعداد ساعات عمل العيادة' }}
+                        </h1>
+                        <p class="text-gray-500 font-medium text-sm md:text-base mt-1 mb-0">
+                            خصص ساعات العمل لكل يوم على حدة، مع دعم الفترات المتعددة، العمل الليلي بعد منتصف الليل، والعمل 24 ساعة أو أيام الإجازة.
+                        </p>
+                    </div>
                 </div>
+            </div>
+
+            <!-- Summary Chips -->
+            <div class="flex flex-wrap items-center gap-2.5">
+                <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-bold">
+                    <i class="pi pi-check-circle text-xs"></i>
+                    {{ openDaysCount }} أيام عمل
+                </span>
+                <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-sm font-bold">
+                    <i class="pi pi-calendar-minus text-xs"></i>
+                    {{ holidayDaysCount }} إجازة
+                </span>
+                <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-sm font-bold">
+                    <i class="pi pi-list text-xs"></i>
+                    {{ totalPeriodsCount }} فترات
+                </span>
+            </div>
+        </div>
+
+        @if (loading) {
+            <div class="bg-white rounded-3xl shadow-sm border border-gray-100 flex flex-col justify-center items-center py-24 gap-4">
+                <i class="pi pi-spin pi-spinner text-5xl text-[#00a67e]"></i>
+                <span class="text-gray-500 font-semibold">جاري تحميل ساعات عمل العيادة...</span>
+            </div>
+        } @else {
+            <!-- Global Settings & Quick Actions Bar -->
+            <div class="bg-white rounded-3xl shadow-sm border border-gray-100 p-5 md:p-6 mb-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-end">
+                    <!-- Appointment Duration -->
+                    <div class="lg:col-span-4">
+                        <label for="clinic-duration-select" class="block text-sm font-bold text-[#183153] mb-2">
+                            مدة الموعد الواحد (بالدقائق)
+                        </label>
+                        <p-select
+                            inputId="clinic-duration-select"
+                            [options]="durations"
+                            [(ngModel)]="appointmentDurationInMinutes"
+                            name="appointmentDurationInMinutes"
+                            (ngModelChange)="onDurationChange()"
+                            optionLabel="label"
+                            optionValue="value"
+                            placeholder="اختر مدة الموعد"
+                            styleClass="w-full"
+                        ></p-select>
+                    </div>
+
+                    <!-- Global 24/7 Checkbox -->
+                    <div class="lg:col-span-4">
+                        <label
+                            for="clinic-all-24h"
+                            class="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border-2 cursor-pointer transition-all select-none"
+                            [ngClass]="
+                                isAll24Hours
+                                    ? 'bg-indigo-50 border-indigo-400 text-indigo-900 shadow-xs'
+                                    : 'bg-gray-50/70 border-gray-200 text-[#183153] hover:border-indigo-300'
+                            "
+                        >
+                            <div class="flex items-center gap-3">
+                                <input
+                                    id="clinic-all-24h"
+                                    type="checkbox"
+                                    [ngModel]="isAll24Hours"
+                                    name="all24Hours"
+                                    (ngModelChange)="onAll24HoursToggle($event)"
+                                    class="w-5 h-5 accent-indigo-600 rounded cursor-pointer"
+                                />
+                                <div>
+                                    <div class="font-bold text-sm">عمل العيادة 24/7 لجميع الأيام</div>
+                                    <div class="text-xs opacity-75">تشغيل كل أيام الأسبوع 24 ساعة</div>
+                                </div>
+                            </div>
+                            <i class="pi pi-bolt text-indigo-500"></i>
+                        </label>
+                    </div>
+
+                    <!-- Copy First Open Day -->
+                    <div class="lg:col-span-4 flex justify-start lg:justify-end">
+                        <button
+                            type="button"
+                            (click)="applyFirstOpenDayToAllOpenDays()"
+                            class="w-full lg:w-auto inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl border border-[#00a67e]/40 bg-[#00a67e]/5 text-[#007a5c] hover:bg-[#00a67e]/10 font-bold text-sm transition-colors cursor-pointer"
+                        >
+                            <i class="pi pi-copy text-sm"></i>
+                            نسخ أول يوم مفتوح لباقي أيام العمل
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Info Hint -->
+            <div class="bg-[#eff6ff] border border-[#dbeafe] rounded-2xl px-5 py-3.5 flex items-start gap-3 mb-6">
+                <i class="pi pi-info-circle text-[#3b82f6] text-lg mt-0.5 shrink-0"></i>
+                <p class="text-[#1e3a8a] font-medium text-sm m-0 leading-relaxed">
+                    لجداول العمل الليلية التي تمتد بعد منتصف الليل (مثل من <strong dir="ltr">10:00 PM</strong> إلى <strong dir="ltr">02:00 AM</strong> أو الإغلاق في <strong dir="ltr">12:00 AM</strong>)، سيتعرف النظام تلقائياً على أن الإغلاق في <span class="font-bold">اليوم التالي (+1)</span> ويتحقق من عدم التداخل مع اليوم التالي.
+                </p>
+            </div>
+
+            <!-- Server Error Banner -->
+            @if (serverError) {
+                <div role="alert" class="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-start justify-between gap-3 mb-6">
+                    <div class="flex items-start gap-3">
+                        <i class="pi pi-exclamation-triangle text-red-600 text-xl mt-0.5 shrink-0"></i>
+                        <div>
+                            <div class="font-bold text-red-900 text-sm mb-0.5">تعذر إتمام العملية</div>
+                            <p class="text-red-700 text-sm m-0 font-medium">{{ serverError }}</p>
+                        </div>
+                    </div>
+                    <button type="button" (click)="serverError = null" aria-label="إغلاق التنبيه" class="text-red-400 hover:text-red-600 bg-transparent border-0 cursor-pointer p-1">
+                        <i class="pi pi-times"></i>
+                    </button>
+                </div>
+            }
+
+            <!-- 7 Days Schedule Cards -->
+            <div class="flex flex-col gap-4 mb-8">
+                @for (day of days; track day.day) {
+                    @let errors = getDayErrors(day.day);
+                    <section
+                        class="bg-white rounded-3xl border transition-all overflow-hidden shadow-xs"
+                        [ngClass]="{
+                            'border-red-300 ring-2 ring-red-100': errors.length > 0,
+                            'border-indigo-200 border-r-4 border-r-indigo-500': errors.length === 0 && day.isOpen && day.is24Hours,
+                            'border-gray-100 border-r-4 border-r-[#00a67e]': errors.length === 0 && day.isOpen && !day.is24Hours,
+                            'border-gray-200/80 bg-slate-50/70 border-r-4 border-r-slate-300': errors.length === 0 && !day.isOpen
+                        }"
+                    >
+                        <!-- Day Header Strip -->
+                        <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-4 border-b border-gray-100/80">
+                            <div class="flex items-center gap-3.5">
+                                <div
+                                    class="w-10 h-10 rounded-xl flex items-center justify-center font-bold shrink-0"
+                                    [ngClass]="{
+                                        'bg-indigo-50 text-indigo-600': day.isOpen && day.is24Hours,
+                                        'bg-[#00a67e]/10 text-[#00a67e]': day.isOpen && !day.is24Hours,
+                                        'bg-slate-200/80 text-slate-500': !day.isOpen
+                                    }"
+                                >
+                                    <i class="pi" [ngClass]="!day.isOpen ? 'pi-moon' : day.is24Hours ? 'pi-bolt' : 'pi-calendar'"></i>
+                                </div>
+
+                                <div>
+                                    <h2 class="text-lg font-extrabold text-[#183153] m-0">{{ day.dayName }}</h2>
+                                    <span class="text-xs font-semibold" [ngClass]="day.isOpen ? (day.is24Hours ? 'text-indigo-600' : 'text-[#00a67e]') : 'text-slate-500'">
+                                        {{ !day.isOpen ? 'إجازة أسبوعية (مغلق)' : day.is24Hours ? 'مفتوح 24 ساعة' : day.periods.length + ' فترة عمل' }}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Day Controls -->
+                            <div class="flex flex-wrap items-center gap-4">
+                                <!-- Open / Closed ToggleSwitch -->
+                                <div class="flex items-center gap-2.5">
+                                    <p-toggleswitch
+                                        [ngModel]="day.isOpen"
+                                        [name]="'open-' + day.day"
+                                        (ngModelChange)="onDayOpenToggle(day, $event)"
+                                        [ariaLabel]="'تفعيل يوم ' + day.dayName"
+                                    ></p-toggleswitch>
+                                    <span class="text-sm font-bold min-w-12" [ngClass]="day.isOpen ? 'text-[#00a67e]' : 'text-slate-500'">
+                                        {{ day.isOpen ? 'مفتوح' : 'إجازة' }}
+                                    </span>
+                                </div>
+
+                                <!-- 24 Hours Checkbox -->
+                                @if (day.isOpen) {
+                                    <label
+                                        [for]="'day-24h-' + day.day"
+                                        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border cursor-pointer transition-colors text-sm font-bold select-none"
+                                        [ngClass]="
+                                            day.is24Hours
+                                                ? 'bg-indigo-50 border-indigo-300 text-indigo-800'
+                                                : 'bg-gray-50 border-gray-200 text-gray-600 hover:border-indigo-300'
+                                        "
+                                    >
+                                        <input
+                                            [id]="'day-24h-' + day.day"
+                                            type="checkbox"
+                                            [ngModel]="day.is24Hours"
+                                            [name]="'day24h-' + day.day"
+                                            (ngModelChange)="onDay24HoursToggle(day, $event)"
+                                            class="w-4 h-4 accent-indigo-600 rounded cursor-pointer"
+                                        />
+                                        مفتوح 24 ساعة
+                                    </label>
+
+                                    @if (!day.is24Hours) {
+                                        <button
+                                            type="button"
+                                            (click)="addPeriod(day)"
+                                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00a67e]/10 text-[#007a5c] hover:bg-[#00a67e]/20 font-bold text-sm border-0 cursor-pointer transition-colors"
+                                        >
+                                            <i class="pi pi-plus text-xs"></i>
+                                            إضافة فترة
+                                        </button>
+                                    }
+                                }
+                            </div>
+                        </div>
+
+                        <!-- Day Body -->
+                        <div class="p-5">
+                            @if (!day.isOpen) {
+                                <div class="rounded-2xl border border-dashed border-slate-300 bg-slate-100/70 px-4 py-3.5 flex items-center justify-between gap-3">
+                                    <div class="flex items-center gap-2.5 text-slate-600 text-sm font-semibold">
+                                        <i class="pi pi-ban text-slate-400"></i>
+                                        العيادة في إجازة رسمية يوم {{ day.dayName }} — لن تتاح أي مواعيد للحجز في هذا اليوم.
+                                    </div>
+                                    <button
+                                        type="button"
+                                        (click)="onDayOpenToggle(day, true)"
+                                        class="text-xs font-bold text-[#00a67e] hover:underline bg-transparent border-0 cursor-pointer shrink-0"
+                                    >
+                                        تفعيل العمل
+                                    </button>
+                                </div>
+                            } @else if (day.is24Hours) {
+                                <div class="rounded-2xl bg-indigo-50/80 border border-indigo-200 px-4 py-3.5 flex items-center justify-between gap-3">
+                                    <div class="flex items-center gap-3 text-indigo-900 text-sm font-bold">
+                                        <i class="pi pi-sparkles text-indigo-600"></i>
+                                        العيادة تعمل طوال اليوم (24 ساعة متواصلة من 12:00 ص حتى 12:00 ص اليوم التالي).
+                                    </div>
+                                    <span class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold shrink-0">24 ساعة</span>
+                                </div>
+                            } @else {
+                                <div class="flex flex-col gap-3">
+                                    @for (period of day.periods; track $index; let pIdx = $index) {
+                                        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 items-center bg-gray-50/80 border border-gray-200/80 rounded-2xl p-3.5">
+                                            <!-- Shift Title -->
+                                            <div class="md:col-span-2 flex items-center gap-2">
+                                                <span class="w-7 h-7 rounded-lg bg-white border border-gray-200 text-[#183153] text-xs font-extrabold flex items-center justify-center">
+                                                    {{ pIdx + 1 }}
+                                                </span>
+                                                <span class="text-sm font-bold text-[#183153]">الفترة {{ pIdx + 1 }}</span>
+                                            </div>
+
+                                            <!-- Start Time -->
+                                            <div class="md:col-span-3">
+                                                <label [for]="'clinic-start-' + day.day + '-' + pIdx" class="block text-xs font-bold text-gray-500 mb-1">
+                                                    من (<span dir="ltr">{{ format12h(period.startTime) }}</span>)
+                                                </label>
+                                                <input
+                                                    [id]="'clinic-start-' + day.day + '-' + pIdx"
+                                                    type="time"
+                                                    [(ngModel)]="period.startTime"
+                                                    [name]="'c-start-' + day.day + '-' + pIdx"
+                                                    (ngModelChange)="onPeriodTimeChange(period)"
+                                                    class="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-center font-bold text-[#183153] outline-none focus:border-[#00a67e] focus:ring-2 focus:ring-[#00a67e]/20 transition-all"
+                                                />
+                                            </div>
+
+                                            <!-- End Time -->
+                                            <div class="md:col-span-3">
+                                                <label [for]="'clinic-end-' + day.day + '-' + pIdx" class="block text-xs font-bold text-gray-500 mb-1">
+                                                    إلى (<span dir="ltr">{{ format12h(period.endTime) }}</span>)
+                                                </label>
+                                                <input
+                                                    [id]="'clinic-end-' + day.day + '-' + pIdx"
+                                                    type="time"
+                                                    [(ngModel)]="period.endTime"
+                                                    [name]="'c-end-' + day.day + '-' + pIdx"
+                                                    (ngModelChange)="onPeriodTimeChange(period)"
+                                                    class="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-center font-bold text-[#183153] outline-none focus:border-[#00a67e] focus:ring-2 focus:ring-[#00a67e]/20 transition-all"
+                                                />
+                                            </div>
+
+                                            <!-- Offset & Duration Badges -->
+                                            <div class="md:col-span-3 flex flex-wrap items-center gap-2 pt-2 md:pt-4">
+                                                @if (period.endDayOffset === 1) {
+                                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold">
+                                                        <i class="pi pi-moon text-[11px]"></i>
+                                                        {{ period.endTime === '00:00' ? 'منتصف الليل (+1)' : '+1 اليوم التالي' }}
+                                                    </span>
+                                                } @else {
+                                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
+                                                        نفس اليوم
+                                                    </span>
+                                                }
+
+                                                <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-gray-700 text-xs font-bold">
+                                                    {{ formatPeriodDuration(period) }}
+                                                </span>
+                                            </div>
+
+                                            <!-- Remove Period -->
+                                            <div class="md:col-span-1 flex justify-end pt-1 md:pt-4">
+                                                <button
+                                                    type="button"
+                                                    (click)="removePeriod(day, pIdx)"
+                                                    [attr.aria-label]="'حذف الفترة ' + (pIdx + 1) + ' من يوم ' + day.dayName"
+                                                    class="w-9 h-9 rounded-xl bg-red-50 text-red-500 hover:bg-red-100 hover:text-red-700 flex items-center justify-center border-0 cursor-pointer transition-colors"
+                                                >
+                                                    <i class="pi pi-trash text-sm"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+
+                            <!-- Inline Validation Errors -->
+                            @if (errors.length > 0) {
+                                <div class="mt-3 rounded-xl bg-red-50 border border-red-200 p-3 flex flex-col gap-1">
+                                    @for (errMsg of errors; track errMsg) {
+                                        <div class="flex items-center gap-2 text-red-700 text-xs font-bold">
+                                            <i class="pi pi-times-circle text-xs shrink-0"></i>
+                                            <span>{{ errMsg }}</span>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </section>
                 }
             </div>
-        </div>
 
-        <div class="mb-10 text-right">
-            <h2 class="text-xl md:text-2xl font-bold text-[#183153] mb-4">وقت العمل</h2>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div class="flex flex-col text-right w-full">
-                    <label class="block mb-2 font-medium text-gray-500 text-sm">من</label>
-                    <div class="relative w-full">
-                        <p-datepicker
-                            formControlName="openTime"
-                            [timeOnly]="true"
-                            hourFormat="12"
-                            placeholder="09:00 AM"
-                            class="w-full"
-                            inputStyleClass="w-full rounded-2xl px-4 py-4 text-lg border outline-none transition-all bg-white text-right focus:border-[#00a67e] border-[#d9e1ec]"
-                        >
-                        </p-datepicker>
-                        <i class="pi pi-clock absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-xl pointer-events-none"></i>
-                    </div>
-                </div>
-
-                <div class="flex flex-col text-right w-full">
-                    <label class="block mb-2 font-medium text-gray-500 text-sm">إلى</label>
-                    <div class="relative w-full">
-                        <p-datepicker
-                            formControlName="closeTime"
-                            [timeOnly]="true"
-                            hourFormat="12"
-                            placeholder="05:00 PM"
-                            styleClass="w-full"
-                            inputStyleClass="w-full rounded-2xl px-4 py-4 text-lg border outline-none transition-all bg-white text-right focus:border-[#00a67e] border-[#d9e1ec]"
-                        >
-                        </p-datepicker>
-                        <i class="pi pi-clock absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-xl pointer-events-none"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="mb-10 text-right border-b border-gray-100 pb-10">
-            <h2 class="text-xl md:text-2xl font-bold text-[#183153] mb-4">مدة الحجز لكل موعد</h2>
-            <div class="w-full md:w-1/2 relative">
-                <p-select
-                    [options]="durations"
-                    formControlName="appointmentDurationInMinutes"
-                    placeholder="اختر مدة الحجز"
-                    class="w-full rounded-2xl h-14 text-lg border-[#d9e1ec] focus:border-[#00a67e] shadow-none flex items-center bg-white"
-                    [style]="{'width': '100%'}"
+            <!-- Action Footer -->
+            <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 flex flex-col-reverse sm:flex-row items-center justify-between gap-4">
+                <button
+                    type="button"
+                    (click)="resetForm()"
+                    [disabled]="saving"
+                    class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-white border border-gray-200 text-gray-700 font-bold hover:bg-gray-50 transition-colors cursor-pointer disabled:opacity-50"
                 >
-                </p-select>
+                    <i class="pi pi-refresh text-sm"></i>
+                    إعادة ضبط
+                </button>
+
+                <button
+                    type="submit"
+                    [disabled]="saving || hasValidationErrors"
+                    class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-2xl bg-[#00a67e] hover:bg-[#008f6b] text-white font-bold text-base shadow-md hover:shadow-lg transition-all border-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                    @if (saving) {
+                        <i class="pi pi-spin pi-spinner text-sm"></i>
+                        جاري الحفظ...
+                    } @else {
+                        <i class="pi text-sm" [ngClass]="isEditMode ? 'pi-save' : 'pi-check'"></i>
+                        {{ isEditMode ? 'حفظ التعديلات' : 'حفظ ساعات العمل وإنهاء الإعداد' }}
+                    }
+                </button>
             </div>
-        </div>
-
-        <div class="flex flex-col sm:flex-row justify-center sm:justify-between items-center gap-6 w-full">
-            <button
-                type="button"
-                class="cursor-pointer w-full sm:w-auto flex items-center justify-center gap-3 bg-white hover:bg-gray-50 border border-[#d9e1ec] rounded-2xl px-8 py-4 text-lg font-bold text-gray-500 transition-all duration-200 order-2 sm:order-1"
-            >
-                <i class="pi pi-arrow-right text-sm"></i> رجوع
-            </button>
-
-            <button
-                type="submit"
-                class="cursor-pointer w-full sm:w-auto flex items-center justify-center gap-3 bg-[#00a67e] hover:bg-[#008f6b] border-none rounded-2xl px-8 py-4 text-lg font-bold text-white shadow-lg hover:shadow-xl transition-all duration-200 order-1 sm:order-2"
-            >
-                {{ isEditMode ? 'حفظ التعديلات' : 'إنهاء الإعداد' }}
-                <i class="pi text-sm" [class.pi-pencil]="isEditMode" [class.pi-check]="!isEditMode"></i>
-            </button>
-        </div>
-    </div>
-</form>
+        }
+    </form>
+</div>

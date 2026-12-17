@@ -1,10 +1,6 @@
-import { DayOfWeek } from '@/app/shared/enums/DayOfWeek';
+import { ClinicWorkingDayDto } from '../requests/get-all-working-hours-and-days';
 
 export interface UpdateClinicWorkingHoursAndDays {
-    id: number;
-    day: DayOfWeek;
-    openTime: string;
-    closeTime: string;
-    isClosed: boolean;
     appointmentDurationInMinutes: number;
+    days: ClinicWorkingDayDto[];
 }
