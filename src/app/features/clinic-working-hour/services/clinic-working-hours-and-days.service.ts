@@ -11,17 +11,17 @@ import { GetAllWorkingHoursAndDays } from '../models/requests/get-all-working-ho
     providedIn: 'root'
 })
 export class ClinicWorkingHoursAndDaysService {
-    private readonly htpp = inject(HttpClient);
+    private readonly http = inject(HttpClient);
 
-    CreateClinicWorkingHour(request: CreateClinicWorkingHour): Observable<ApiResponse<CreateClinicWorkingHour>> {
-        return this.htpp.post<ApiResponse<CreateClinicWorkingHour>>(`${environment.apiUrl}/ClinicWorkingHours`, request);
+    CreateClinicWorkingHour(request: CreateClinicWorkingHour): Observable<ApiResponse<boolean>> {
+        return this.http.post<ApiResponse<boolean>>(`${environment.apiUrl}/ClinicWorkingHours`, request);
     }
 
-    GetAllWorkingHoursAndDays(): Observable<ApiResponse<GetAllWorkingHoursAndDays[]>> {
-        return this.htpp.get<ApiResponse<GetAllWorkingHoursAndDays[]>>(`${environment.apiUrl}/ClinicWorkingHours`);
+    GetAllWorkingHoursAndDays(): Observable<ApiResponse<GetAllWorkingHoursAndDays>> {
+        return this.http.get<ApiResponse<GetAllWorkingHoursAndDays>>(`${environment.apiUrl}/ClinicWorkingHours`);
     }
 
-    UpdateClinicWorkingHoursAndDays(request: UpdateClinicWorkingHoursAndDays[]): Observable<ApiResponse<UpdateClinicWorkingHoursAndDays[]>> {
-        return this.htpp.put<ApiResponse<UpdateClinicWorkingHoursAndDays[]>>(`${environment.apiUrl}/ClinicWorkingHours`, request);
+    UpdateClinicWorkingHoursAndDays(request: UpdateClinicWorkingHoursAndDays): Observable<ApiResponse<boolean>> {
+        return this.http.put<ApiResponse<boolean>>(`${environment.apiUrl}/ClinicWorkingHours`, request);
     }
 }

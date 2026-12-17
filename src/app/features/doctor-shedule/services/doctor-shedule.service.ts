@@ -11,11 +11,11 @@ import { DoctorSchedule } from '../models/DoctorSchedule';
 export class DoctorSheduleServices {
     private readonly http = inject(HttpClient);
 
-    GetDoctorSchedules(userId: number): Observable<ApiResponse<DoctorSchedule>> {
-        return this.http.get<ApiResponse<DoctorSchedule>>(`${environment.apiUrl}/DoctorSchedules/${userId}`);
+    GetDoctorSchedules(userId: number): Observable<ApiResponse<DoctorSchedule[]>> {
+        return this.http.get<ApiResponse<DoctorSchedule[]>>(`${environment.apiUrl}/DoctorSchedules/${userId}`);
     }
 
-    UpdateDoctorSchedules(userId: number, schedules: DoctorSchedule[]): Observable<ApiResponse<DoctorSchedule[]>> {
-        return this.http.put<ApiResponse<DoctorSchedule[]>>(`${environment.apiUrl}/DoctorSchedules/${userId}`, schedules);
+    UpdateDoctorSchedules(userId: number, schedules: DoctorSchedule[]): Observable<ApiResponse<boolean>> {
+        return this.http.put<ApiResponse<boolean>>(`${environment.apiUrl}/DoctorSchedules/${userId}`, schedules);
     }
 }

@@ -1,94 +1,347 @@
-<div dir="rtl" class="p-6 md:p-8 bg-[#f8f9fc] min-h-screen font-sans text-right">
-    <div class="mb-8">
-        <h1 class="text-3xl font-extrabold text-[#183153] mb-2">جدول مواعيد الطبيب</h1>
-        <p class="text-gray-500 font-medium text-lg">إدارة ساعات عملك الأسبوعية وفقاً لمواعيد فتح وإغلاق العيادة.</p>
-    </div>
-
-    <div class="bg-[#eff6ff] border border-[#dbeafe] rounded-2xl p-5 flex items-start gap-4 mb-8 shadow-sm">
-        <i class="pi pi-info-circle text-[#3b82f6] text-xl mt-0.5"></i>
-        <p class="text-[#1e3a8a] font-medium text-lg m-0 leading-relaxed">يرجى التأكد من أن مواعيد عملك تقع داخل نطاق ساعات فتح العيادة. النظام سيراجع المواعيد عند الحفظ.</p>
-    </div>
-
-    @if(loading) {
-    <div class="flex justify-center items-center py-20">
-        <i class="pi pi-spin pi-spinner text-5xl text-[#6366f1]"></i>
-    </div>
-    } @else {
-    <div class="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden mb-8">
-        <div class="p-6 border-b border-gray-50 flex items-center gap-3">
-            <i class="pi pi-calendar text-[#6366f1] text-xl"></i>
-            <h2 class="text-xl font-extrabold text-[#183153] m-0">الجدول الأسبوعي</h2>
-        </div>
-
-        <div class="p-6 md:p-8">
-            <div class="hidden md:grid grid-cols-12 gap-6 pb-4 border-b border-gray-100 text-gray-400 font-bold text-sm mb-4">
-                <div class="col-span-3">اليوم</div>
-                <div class="col-span-3">الحالة</div>
-                <div class="col-span-3">وقت البدء</div>
-                <div class="col-span-3">وقت الانتهاء</div>
+<div dir="rtl" class="p-4 md:p-8 bg-[#f8f9fc] min-h-screen text-right">
+    <div class="max-w-6xl mx-auto w-full">
+        <!-- Page Header -->
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+            <div class="flex items-center gap-3">
+                <span class="w-11 h-11 rounded-2xl bg-[#6366f1]/10 text-[#6366f1] flex items-center justify-center shadow-xs">
+                    <i class="pi pi-calendar-clock text-xl"></i>
+                </span>
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-extrabold text-[#183153] m-0">جدول مواعيد الطبيب</h1>
+                    <p class="text-gray-500 font-medium text-sm md:text-base mt-1 mb-0">
+                        تنظيم أيام وساعات عمل الطبيب بما يتوافق مع أوقات عمل العيادة ومدة الموعد ({{ appointmentDurationInMinutes }} دقيقة).
+                    </p>
+                </div>
             </div>
 
-            <div class="flex flex-col gap-6">
-                @for (day of schedules; track day.dayOfWeek) {
-                <div class="grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-6 items-center py-4 md:py-2 border-b md:border-none border-gray-50 last:border-none" [ngClass]="day.isClinicClosed ? 'opacity-60 bg-gray-50/50 rounded-xl p-2' : ''">
-                    <div class="col-span-3 flex items-center gap-4">
-                        <div class="w-10 h-10 rounded-xl bg-[#f5f3ff] text-[#6366f1] flex items-center justify-center shrink-0" [ngClass]="day.isClinicClosed ? 'bg-gray-200 text-gray-500' : ''">
-                            <i class="pi pi-calendar-plus"></i>
-                        </div>
-                        <div>
-                            <span class="font-extrabold text-[#183153] text-lg">{{ day.dayName }}</span>
-                            @if(day.isClinicClosed) {
-                            <div class="text-xs font-bold text-red-500 mt-1">العيادة مغلقة</div>
-                            }
-                        </div>
-                    </div>
+            <!-- Quick Summary & Action -->
+            <div class="flex flex-wrap items-center gap-2.5">
+                <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-bold">
+                    <i class="pi pi-check-circle text-xs"></i>
+                    {{ availableDaysCount }} أيام متاح
+                </span>
+                <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-sm font-bold">
+                    <i class="pi pi-calendar-minus text-xs"></i>
+                    {{ vacationDaysCount }} إجازة
+                </span>
+                <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-sm font-bold">
+                    <i class="pi pi-list text-xs"></i>
+                    {{ totalPeriodsCount }} فترات
+                </span>
+                @if (!loading && clinicConfigured) {
+                    <button
+                        type="button"
+                        (click)="copyFromClinicHours()"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#183153]/5 hover:bg-[#183153]/10 text-[#183153] border border-[#183153]/20 text-sm font-bold cursor-pointer transition-colors"
+                    >
+                        <i class="pi pi-copy text-xs"></i>
+                        نسخ ساعات العيادة
+                    </button>
+                }
+            </div>
+        </div>
 
-                    <div class="col-span-3 flex items-center gap-4">
-                        <p-toggleswitch [(ngModel)]="day.isAvailable" [disabled]="day.isClinicClosed"></p-toggleswitch>
-                        <span class="font-bold text-base w-12" [ngClass]="day.isAvailable ? 'text-[#10b981]' : 'text-gray-400'"> {{ day.isAvailable ? 'متاح' : 'إجازة' }} </span>
-                    </div>
+        @if (!loading && !clinicConfigured) {
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3 mb-6">
+                <i class="pi pi-exclamation-circle text-amber-600 text-xl mt-0.5 shrink-0"></i>
+                <p class="text-amber-900 font-semibold text-sm m-0 leading-relaxed">
+                    لم يتم إعداد ساعات عمل العيادة الأساسية بعد. يرجى إعداد ساعات عمل العيادة أولاً لتفعيل أيام العمل للطبيب.
+                </p>
+            </div>
+        } @else {
+            <div class="bg-[#eff6ff] border border-[#dbeafe] rounded-2xl px-5 py-3.5 flex items-start gap-3 mb-6">
+                <i class="pi pi-info-circle text-[#3b82f6] text-lg mt-0.5 shrink-0"></i>
+                <p class="text-[#1e3a8a] font-medium text-sm m-0 leading-relaxed">
+                    يجب أن تقع جميع فترات عمل الطبيب بالكامل داخل ساعات فتح العيادة. الجداول الليلية بعد منتصف الليل تحصل تلقائياً على علامة <span class="font-bold">+1 اليوم التالي</span> ويتم التحقق من امتدادها في اليوم التالي.
+                </p>
+            </div>
+        }
 
-                    <div class="col-span-3">
-                        <div class="relative w-full md:max-w-50">
-                            <input
-                                type="time"
-                                [(ngModel)]="day.startTime"
-                                [disabled]="!day.isAvailable || day.isClinicClosed"
-                                class="w-full bg-white border border-gray-200 rounded-xl py-3 px-4 text-center font-bold text-[#183153] outline-none transition-all disabled:opacity-50 disabled:bg-gray-50 disabled:cursor-not-allowed focus:border-[#6366f1] focus:ring-2 focus:ring-[#6366f1]/20"
-                            />
-                            @if(!day.isClinicClosed && day.isAvailable) {
-                            <div class="text-[10px] text-gray-400 mt-1 text-center font-medium">متاح من: <span dir="ltr">{{ formatTo12Hour(day.clinicOpenTime) }}</span></div>
-                            }
-                        </div>
-                    </div>
-
-                    <div class="col-span-3">
-                        <div class="relative w-full md:max-w-50">
-                            <input
-                                type="time"
-                                [(ngModel)]="day.endTime"
-                                [disabled]="!day.isAvailable || day.isClinicClosed"
-                                class="w-full bg-white border border-gray-200 rounded-xl py-3 px-4 text-center font-bold text-[#183153] outline-none transition-all disabled:opacity-50 disabled:bg-gray-50 disabled:cursor-not-allowed focus:border-[#6366f1] focus:ring-2 focus:ring-[#6366f1]/20"
-                            />
-                            @if(!day.isClinicClosed && day.isAvailable) {
-                            <div class="text-[10px] text-gray-400 mt-1 text-center font-medium">حتى: <span dir="ltr">{{ formatTo12Hour(day.clinicCloseTime) }}</span></div>
-                            }
-                        </div>
+        <!-- Server Error Banner -->
+        @if (serverError) {
+            <div role="alert" class="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-start justify-between gap-3 mb-6">
+                <div class="flex items-start gap-3">
+                    <i class="pi pi-exclamation-triangle text-red-600 text-xl mt-0.5 shrink-0"></i>
+                    <div>
+                        <div class="font-bold text-red-900 text-sm mb-0.5">تعذر إتمام العملية</div>
+                        <p class="text-red-700 text-sm m-0 font-medium">{{ serverError }}</p>
                     </div>
                 </div>
+                <button type="button" (click)="serverError = null" aria-label="إغلاق التنبيه" class="text-red-400 hover:text-red-600 bg-transparent border-0 cursor-pointer p-1">
+                    <i class="pi pi-times"></i>
+                </button>
+            </div>
+        }
+
+        @if (loading) {
+            <div class="bg-white rounded-3xl shadow-sm border border-gray-100 flex flex-col justify-center items-center py-24 gap-4">
+                <i class="pi pi-spin pi-spinner text-5xl text-[#6366f1]"></i>
+                <span class="text-gray-500 font-semibold">جاري تحميل جدول الطبيب وساعات العيادة...</span>
+            </div>
+        } @else {
+            <div class="flex flex-col gap-4 mb-8">
+                @for (day of schedules; track day.dayOfWeek) {
+                    @let isClinicClosed = day.clinicScheduleType === ScheduleType.Closed;
+                    @let errors = getDayErrors(day.dayOfWeek);
+
+                    <section
+                        class="bg-white rounded-3xl border transition-all overflow-hidden shadow-xs"
+                        [ngClass]="{
+                            'border-red-300 ring-2 ring-red-100': errors.length > 0,
+                            'border-gray-200 bg-slate-50/70 opacity-85 border-r-4 border-r-red-300': errors.length === 0 && isClinicClosed,
+                            'border-indigo-200 border-r-4 border-r-indigo-500': errors.length === 0 && !isClinicClosed && day.isAvailable && day.is24Hours,
+                            'border-gray-100 border-r-4 border-r-[#6366f1]': errors.length === 0 && !isClinicClosed && day.isAvailable && !day.is24Hours,
+                            'border-gray-200/80 bg-slate-50/50 border-r-4 border-r-slate-300': errors.length === 0 && !isClinicClosed && !day.isAvailable
+                        }"
+                    >
+                        <!-- Day Header Strip -->
+                        <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-4 border-b border-gray-100/80">
+                            <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+                                <div class="flex items-center gap-3.5">
+                                    <div
+                                        class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                                        [ngClass]="{
+                                            'bg-red-50 text-red-400': isClinicClosed,
+                                            'bg-indigo-50 text-indigo-600': !isClinicClosed && day.isAvailable && day.is24Hours,
+                                            'bg-[#6366f1]/10 text-[#6366f1]': !isClinicClosed && day.isAvailable && !day.is24Hours,
+                                            'bg-slate-200/80 text-slate-500': !isClinicClosed && !day.isAvailable
+                                        }"
+                                    >
+                                        <i class="pi" [ngClass]="isClinicClosed ? 'pi-lock' : !day.isAvailable ? 'pi-moon' : 'pi-calendar-plus'"></i>
+                                    </div>
+
+                                    <div>
+                                        <h2 class="text-lg font-extrabold text-[#183153] m-0">{{ day.dayName }}</h2>
+                                        <span class="text-xs font-semibold" [ngClass]="isClinicClosed ? 'text-red-500' : day.isAvailable ? 'text-emerald-600' : 'text-slate-500'">
+                                            {{ isClinicClosed ? 'العيادة مغلقة' : !day.isAvailable ? 'إجازة الطبيب' : day.is24Hours ? 'متاح 24 ساعة' : day.periods.length + ' فترة عمل' }}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- Clinic Reference Pill -->
+                                <div class="flex flex-wrap items-center gap-1.5 sm:mr-3">
+                                    @if (isClinicClosed) {
+                                        <span class="px-2.5 py-1 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-bold">
+                                            العيادة: مغلقة (إجازة)
+                                        </span>
+                                    } @else if (day.clinicScheduleType === ScheduleType.Open24Hours) {
+                                        <span class="px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold">
+                                            العيادة: مفتوح 24 ساعة
+                                        </span>
+                                    } @else {
+                                        @for (cp of day.clinicPeriods; track $index) {
+                                            <span class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold">
+                                                العيادة:
+                                                <span dir="ltr">{{ format12h(cp.startTime) }} - {{ format12h(cp.endTime) }}</span>
+                                                @if (cp.endDayOffset === 1) {
+                                                    <span class="text-amber-700 font-bold">(+1 يوم)</span>
+                                                }
+                                            </span>
+                                        }
+                                    }
+                                </div>
+                            </div>
+
+                            <!-- Doctor Controls -->
+                            <div class="flex flex-wrap items-center gap-4">
+                                <div class="flex items-center gap-2.5">
+                                    <p-toggleswitch
+                                        [ngModel]="day.isAvailable"
+                                        [disabled]="isClinicClosed"
+                                        [name]="'doc-avail-' + day.dayOfWeek"
+                                        (ngModelChange)="onAvailabilityToggle(day, $event)"
+                                        [ariaLabel]="'تفعيل دوام الطبيب يوم ' + day.dayName"
+                                    ></p-toggleswitch>
+                                    <span class="text-sm font-bold min-w-12" [ngClass]="day.isAvailable ? 'text-emerald-600' : 'text-slate-400'">
+                                        {{ day.isAvailable ? 'متاح' : 'إجازة' }}
+                                    </span>
+                                </div>
+
+                                @if (!isClinicClosed && day.isAvailable) {
+                                    @if (day.clinicScheduleType === ScheduleType.Open24Hours) {
+                                        <label
+                                            [for]="'doc-24h-' + day.dayOfWeek"
+                                            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border cursor-pointer transition-colors text-sm font-bold select-none"
+                                            [ngClass]="
+                                                day.is24Hours
+                                                    ? 'bg-indigo-50 border-indigo-300 text-indigo-800'
+                                                    : 'bg-gray-50 border-gray-200 text-gray-600 hover:border-indigo-300'
+                                            "
+                                        >
+                                            <input
+                                                [id]="'doc-24h-' + day.dayOfWeek"
+                                                type="checkbox"
+                                                [ngModel]="day.is24Hours"
+                                                [name]="'doc24h-' + day.dayOfWeek"
+                                                (ngModelChange)="on24HoursToggle(day, $event)"
+                                                class="w-4 h-4 accent-indigo-600 rounded cursor-pointer"
+                                            />
+                                            متاح 24 ساعة
+                                        </label>
+                                    }
+
+                                    @if (!day.is24Hours) {
+                                        <button
+                                            type="button"
+                                            (click)="addPeriod(day)"
+                                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#6366f1]/10 text-[#4f46e5] hover:bg-[#6366f1]/20 font-bold text-sm border-0 cursor-pointer transition-colors"
+                                        >
+                                            <i class="pi pi-plus text-xs"></i>
+                                            إضافة فترة
+                                        </button>
+                                    }
+                                }
+                            </div>
+                        </div>
+
+                        <!-- Day Body -->
+                        <div class="p-5">
+                            @if (isClinicClosed) {
+                                <div class="rounded-2xl border border-dashed border-red-200 bg-red-50/40 px-4 py-3 text-red-700 text-sm font-semibold flex items-center gap-2.5">
+                                    <i class="pi pi-lock text-red-400"></i>
+                                    العيادة مغلقة في هذا اليوم — لا يمكن تعيين ساعات عمل للطبيب.
+                                </div>
+                            } @else if (!day.isAvailable) {
+                                <div class="rounded-2xl border border-dashed border-slate-300 bg-slate-100/70 px-4 py-3.5 flex items-center justify-between gap-3">
+                                    <div class="flex items-center gap-2.5 text-slate-600 text-sm font-semibold">
+                                        <i class="pi pi-moon text-slate-400"></i>
+                                        الطبيب في إجازة يوم {{ day.dayName }}.
+                                    </div>
+                                    <button
+                                        type="button"
+                                        (click)="onAvailabilityToggle(day, true)"
+                                        class="text-xs font-bold text-[#6366f1] hover:underline bg-transparent border-0 cursor-pointer shrink-0"
+                                    >
+                                        تفعيل دوام الطبيب
+                                    </button>
+                                </div>
+                            } @else if (day.is24Hours) {
+                                <div class="rounded-2xl bg-indigo-50/80 border border-indigo-200 px-4 py-3.5 flex items-center justify-between gap-3">
+                                    <div class="flex items-center gap-3 text-indigo-900 text-sm font-bold">
+                                        <i class="pi pi-sparkles text-indigo-600"></i>
+                                        الطبيب متاح على مدار 24 ساعة متواصلة ضمن جدول العيادة المفتوح.
+                                    </div>
+                                    <span class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold shrink-0">24 ساعة</span>
+                                </div>
+                            } @else {
+                                <div class="flex flex-col gap-3">
+                                    @for (period of day.periods; track $index; let pIdx = $index) {
+                                        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 items-center bg-gray-50/80 border border-gray-200/80 rounded-2xl p-3.5">
+                                            <!-- Shift Title -->
+                                            <div class="md:col-span-2 flex items-center gap-2">
+                                                <span class="w-7 h-7 rounded-lg bg-white border border-gray-200 text-[#183153] text-xs font-extrabold flex items-center justify-center">
+                                                    {{ pIdx + 1 }}
+                                                </span>
+                                                <span class="text-sm font-bold text-[#183153]">الفترة {{ pIdx + 1 }}</span>
+                                            </div>
+
+                                            <!-- Start Time -->
+                                            <div class="md:col-span-3">
+                                                <label [for]="'doc-start-' + day.dayOfWeek + '-' + pIdx" class="block text-xs font-bold text-gray-500 mb-1">
+                                                    من (<span dir="ltr">{{ format12h(period.startTime) }}</span>)
+                                                </label>
+                                                <input
+                                                    [id]="'doc-start-' + day.dayOfWeek + '-' + pIdx"
+                                                    type="time"
+                                                    [(ngModel)]="period.startTime"
+                                                    [name]="'d-start-' + day.dayOfWeek + '-' + pIdx"
+                                                    (ngModelChange)="onPeriodTimeChange(period)"
+                                                    class="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-center font-bold text-[#183153] outline-none focus:border-[#6366f1] focus:ring-2 focus:ring-[#6366f1]/20 transition-all"
+                                                />
+                                            </div>
+
+                                            <!-- End Time -->
+                                            <div class="md:col-span-3">
+                                                <label [for]="'doc-end-' + day.dayOfWeek + '-' + pIdx" class="block text-xs font-bold text-gray-500 mb-1">
+                                                    إلى (<span dir="ltr">{{ format12h(period.endTime) }}</span>)
+                                                </label>
+                                                <input
+                                                    [id]="'doc-end-' + day.dayOfWeek + '-' + pIdx"
+                                                    type="time"
+                                                    [(ngModel)]="period.endTime"
+                                                    [name]="'d-end-' + day.dayOfWeek + '-' + pIdx"
+                                                    (ngModelChange)="onPeriodTimeChange(period)"
+                                                    class="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-center font-bold text-[#183153] outline-none focus:border-[#6366f1] focus:ring-2 focus:ring-[#6366f1]/20 transition-all"
+                                                />
+                                            </div>
+
+                                            <!-- Badges -->
+                                            <div class="md:col-span-3 flex flex-wrap items-center gap-2 pt-2 md:pt-4">
+                                                @if (period.endDayOffset === 1) {
+                                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold">
+                                                        <i class="pi pi-moon text-[11px]"></i>
+                                                        {{ period.endTime === '00:00' ? 'منتصف الليل (+1)' : '+1 اليوم التالي' }}
+                                                    </span>
+                                                } @else {
+                                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
+                                                        نفس اليوم
+                                                    </span>
+                                                }
+
+                                                <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-gray-700 text-xs font-bold">
+                                                    {{ formatPeriodDuration(period) }}
+                                                </span>
+                                            </div>
+
+                                            <!-- Remove Period -->
+                                            <div class="md:col-span-1 flex justify-end pt-1 md:pt-4">
+                                                <button
+                                                    type="button"
+                                                    (click)="removePeriod(day, pIdx)"
+                                                    [attr.aria-label]="'حذف الفترة ' + (pIdx + 1) + ' من يوم ' + day.dayName"
+                                                    class="w-9 h-9 rounded-xl bg-red-50 text-red-500 hover:bg-red-100 hover:text-red-700 flex items-center justify-center border-0 cursor-pointer transition-colors"
+                                                >
+                                                    <i class="pi pi-trash text-sm"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+
+                            <!-- Inline Validation Errors -->
+                            @if (errors.length > 0) {
+                                <div class="mt-3 rounded-xl bg-red-50 border border-red-200 p-3 flex flex-col gap-1">
+                                    @for (errMsg of errors; track errMsg) {
+                                        <div class="flex items-center gap-2 text-red-700 text-xs font-bold">
+                                            <i class="pi pi-times-circle text-xs shrink-0"></i>
+                                            <span>{{ errMsg }}</span>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </section>
                 }
             </div>
 
-            <div class="flex flex-col-reverse sm:flex-row justify-end gap-4 mt-10 pt-8 border-t border-gray-100">
-                <button (click)="resetForm()" class="bg-white border border-gray-200 text-gray-700 px-8 py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-gray-50 transition-colors cursor-pointer outline-none shadow-sm">
-                    <i class="pi pi-refresh text-sm"></i> إعادة ضبط
+            <!-- Action Footer -->
+            <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 flex flex-col-reverse sm:flex-row justify-between items-center gap-4">
+                <button
+                    type="button"
+                    (click)="resetForm()"
+                    [disabled]="saving"
+                    class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white border border-gray-200 text-gray-700 px-6 py-3.5 rounded-2xl font-bold hover:bg-gray-50 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                    <i class="pi pi-refresh text-sm"></i>
+                    إعادة ضبط
                 </button>
 
-                <button (click)="onSubmit()" class="bg-[#183153] hover:bg-[#0f1f35] text-white px-10 py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer outline-none shadow-md">
-                    <i class="pi pi-save text-sm"></i> حفظ التغييرات
+                <button
+                    type="button"
+                    (click)="onSubmit()"
+                    [disabled]="saving || hasValidationErrors"
+                    class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-[#183153] hover:bg-[#0f1f35] text-white px-8 py-3.5 rounded-2xl font-bold transition-all border-0 cursor-pointer shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                    @if (saving) {
+                        <i class="pi pi-spin pi-spinner text-sm"></i>
+                        جاري الحفظ...
+                    } @else {
+                        <i class="pi pi-save text-sm"></i>
+                        حفظ التغييرات
+                    }
                 </button>
             </div>
-        </div>
+        }
     </div>
-    }
 </div>
